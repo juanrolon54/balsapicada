@@ -1,0 +1,27 @@
+{
+  "name": "no-inventory-2",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro",
+    "deploy": "astro build && wrangler pages deploy ./dist"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-simd": "0.19.0",
+    "@tailwindcss/vite": "^4.1.13",
+    "astro": "^5.13.7",
+    "lil-gui": "^0.20.0",
+    "nipplejs": "^0.10.2",
+    "open-simplex-noise": "^2.5.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.175.0",
+    "tailwindcss": "^4.1.13",
+    "vite-plugin-unused-code": "^0.1.6",
+    "vite-plugin-wasm": "^3.5.0"
+  }
+}

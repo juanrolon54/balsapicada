@@ -1,0 +1,14 @@
+{
+    "extends": "astro/tsconfigs/strict",
+    "include": [".astro/types.d.ts", "**/*"],
+    "exclude": ["dist"],
+    "compilerOptions": {
+        "lib": ["ESNext", "DOM"],
+        "removeComments": true,
+        "noEmitHelpers": true,
+        "importHelpers": true,
+        "downlevelIteration": false,
+        "sourceMap": false,
+        "target": "esnext"
+    }
+}

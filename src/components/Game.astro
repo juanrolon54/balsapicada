@@ -1,0 +1,687 @@
+---
+
+---
+
+<style is:inline>
+    html,
+    body {
+        margin: 0;
+        padding: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        user-select: none;
+    }
+    canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+    }
+</style>
+<main class="min-w-[100svw] min-h-[100svh] w-[100svw] h-[100svh] block">
+    <div class="bg-black text-white min-w-[100svw] min-h-[100svh] w-[100svw] h-[100svh] flex items-center justify-center absolute z-50 text-[22px] flex-col gap-4">
+        <img draggable="false" class="size-32 hidden" src="/loading-2.gif" loading="eager" decoding="sync"/>
+        <img draggable="false" class="size-32 hidden" src="/loading-1.gif" loading="eager" decoding="sync"/>
+        <span class="-mr-8 flex">Loading <span class="loading-dots w-8"> </span></span>
+        <script is:inline>
+            const loadingGifs = document.currentScript.parentElement.querySelectorAll('img')
+            const today = new Date().getDay()
+            
+            for (let i = 0; i < loadingGifs.length; i++) {
+                if (today % loadingGifs.length === i) {
+                    loadingGifs.item(i).classList.remove('hidden')
+                }
+            }
+        </script>
+    </div>
+</main>
+
+<img class="absolute top-4 left-4 object-contain z-10 h-24 md:h-32" src="/balsa.png">
+<div id="debug-gui-container" class="absolute top-0 right-0"></div>
+
+<div inert class="absolute w-full h-full inset-0 grid place-content-center">
+    <div id="player-cursor" data-status="something" class="cursor-pixel-chip text-white border-2 [[data-status=something]]:p-1 border-white transition-all duration-75">
+        
+    </div>
+</div>
+
+<div id="nipple" class="md:hidden z-40 static">
+
+</div>
+<button id="mobile-jump" class="absolute right-[20%] bottom-[10%] md:hidden z-10 opacity-50 active:opacity-100 hover:opacity-100">
+    Jump
+</button>
+<div id="player-hotbar" class="absolute bottom-0 left-0 right-0 mx-auto place-items-center flex flex-col gap-2 max-w-md pointer-events-none">
+    <div id="player-inventory" data-status="closed" class="group pixel-chip [[data-status=opened]]:border-white border-transparent border-2 mb-2 !pointer-events-auto [[data-status=closed]]:md:pointer-events-none [[data-status=closed]]:translate-y-[69%] transition-all grid grid-cols-8 gap-0 min-w-full min-h-full p-2">
+        <!-- I'm deeply sorry for whoever is looking at the following 'slot' selectors -->
+        {Array.from({length: 32}).map(()=>
+        <button role="none" class="group/slot p-1 [[data-selected]]:transition-none transition-colors relative [[data-filled]]:cursor-grab [[data-selected]]:text-black! group-[[data-status=opened]]:[&:is(:where(.group):hover_*)[data-selected]]:text-white! group-hover:group-[[data-status=opened]]:hover:[[data-selected]]:text-black! group-hover:group-[[data-status=opened]]:hover:text-black! aspect-square min-w-full min-h-full overflow-hidden">
+            <img draggable="false" src="" style="display: none;" class="object-contain slot-item w-full h-full min-w-full min-h-full z-10"/>
+            <div class="slot-amount text-sm absolute bottom-0.5 right-1 leading-tight w-fit z-10"></div>
+            <div inert class="absolute pixel-chip -z-10 inset-0.5 border-2 border-transparent  //group-[[data-status=opened]]:border-white! 
+             group-[[data-selected]]/slot:bg-white group-[[data-selected]]/slot:transition-none  
+             group-[[data-status=closed]]:group-hover:group-[[data-selected]]/slot:bg-white! 
+            group-[[data-status=opened]]:group-hover/slot:bg-white! transition-colors group-hover/slot:transition-none
+             group-[&:is(:where(.group):hover_*)[data-selected]]/slot:bg-transparent!"></div>
+        </button>)}
+    </div>
+    <!-- <div class="-mb-1 w-full mx-auto max-w-[calc(478.5px+0.1em)] !break-all !wrap-anywhere tracking-widest transition-all leading-[0.75] flex gap-0.5 justify-between">
+        <div class="max-w-1/2 w-1/2 flex flex-wrap-reverse justify-start items-start text-red-600">
+            
+                {Array.from({length:12}).map(()=><span>♥</span>)}{Array.from({length:2}).map(()=><span class="relative -bottom-[1px]">▽</span>)}
+            
+        </div>
+        <div class="max-w-1/2 w-1/2 flex flex-wrap-reverse flex-row-reverse text-orange-600">
+            {Array.from({length:12}).map(()=><span>■</span>)}{Array.from({length:2}).map(()=><span>□</span>)}
+        </div>
+    </div> -->
+</div>
+<div inert class="mb-[15vw] md:mb-0 absolute bottom-1 right-3 text-white text-right mix-blend-difference text-[11px]">
+    <pre inert id="position-widget" class="font-[DepartureMono] text-[11px] font-bold"></pre>
+    {new Date().toLocaleString()} Build
+</div>
+
+<style is:inline>
+    .lil-gui {
+        --font-family: 'DepartureMono' !important;
+        --font-family-mono: 'DepartureMono' !important;
+        font-size
+    }
+</style>
+
+<script>
+    import { Block } from '../lib/item'
+    import {World} from '../lib/World'
+    import GUI from 'lil-gui'
+
+    const cursor = document.querySelector('#player-cursor') as HTMLDivElement
+    const positionWidget = document.querySelector('#position-widget')
+    const isMobile = /Mobi|Android/i.test(navigator.userAgent)
+
+    const container = document.querySelector('main')!
+    // 38622.457181268765 //
+    const seed = 62108.35779664526 //Math.random() * 65535 + 1
+    console.log('current seed is:', seed) // what
+
+    const world = new World(container, seed)
+    await world.generateIcons()
+    const player = world.joinAs('john')
+
+    //@ts-ignore
+    window.addPlayer = (name:string)=> world.addPlayer(name)
+    //@ts-ignore
+    window.currentPlayer = world.mainPlayer
+    //@ts-ignore
+    window.Block = Block
+
+    const playerHotbar = document.querySelector('#player-hotbar') as HTMLDivElement
+    const playerInventory = document.querySelector('#player-inventory') as HTMLDivElement
+
+    player.inventory.push(Block.OAK_PLANKS, 64*4)
+    player.inventory.push(Block.OAK_LOG, 64)
+    // player.inventory.push(Block.DIRT, 64)
+    player.inventory.push(Block.LIMESTONE, 64)
+    // player.inventory.push(Block.DEBUG, 64)
+    // player.inventory.push(Block.DIRTY_LIMESTONE, 64)
+    // player.inventory.push(Block.GRASS, 64)
+    // player.inventory.push(Block.OAK_LEAVES, 64)
+    // player.inventory.push(Block.SAND, 64)
+
+    let currentDraggableElement: HTMLElement | null = null;
+    let mouseMoveListener: ((e: MouseEvent) => void) | null = null;
+    let originalBodyCursor: string = '';
+
+    document.addEventListener('contextmenu', e => e.preventDefault())
+
+    function makeDraggable(element: HTMLElement): HTMLElement {
+        // Clean up any existing draggable element first
+        cleanupDraggable();
+        
+        // Measure the original element's dimensions before cloning
+        const rect = element.getBoundingClientRect();
+        const originalWidth = rect.width;
+        const originalHeight = rect.height;
+        
+        // Clone the element
+        const clonedElement = element.cloneNode(true) as HTMLElement;
+        
+        // Style the cloned element for dragging
+        clonedElement.style.position = 'fixed';
+        clonedElement.style.pointerEvents = 'none'; // Prevent interference with mouse events
+        clonedElement.style.zIndex = '9999'; // Ensure it's on top
+        clonedElement.style.transform = 'translate(-50%, -50%)'; // Center on cursor
+        
+        // Preserve the original dimensions
+        clonedElement.style.width = `${originalWidth}px`;
+        clonedElement.style.height = `${originalHeight}px`;
+        clonedElement.style.minWidth = `${originalWidth}px`;
+        clonedElement.style.minHeight = `${originalHeight}px`;
+        clonedElement.style.maxWidth = `${originalWidth}px`;
+        clonedElement.style.maxHeight = `${originalHeight}px`;
+        clonedElement.style.boxSizing = 'border-box';
+        
+        // Change cursor to grabbing
+        originalBodyCursor = document.body.style.cursor;
+        document.body.style.cursor = 'url("/cursor_grabbing.png"), grabbing';
+        // document.body.style.cursor = 'grabbing';
+        
+        // Add the cloned element to the document body (root level)
+        document.body.appendChild(clonedElement);
+        
+        // Function to update element position
+        mouseMoveListener = (e: MouseEvent) => {
+            clonedElement.style.left = `${e.clientX}px`;
+            clonedElement.style.top = `${e.clientY}px`;
+        };
+        
+        // Set initial position to current mouse position if available
+        // Otherwise, position at center of viewport
+        const initialX = window.event instanceof MouseEvent ? (window.event as MouseEvent).clientX : window.innerWidth / 2;
+        const initialY = window.event instanceof MouseEvent ? (window.event as MouseEvent).clientY : window.innerHeight / 2;
+        
+        clonedElement.style.left = `${initialX}px`;
+        clonedElement.style.top = `${initialY}px`;
+        
+        // Add mousemove event listener to make it follow the cursor
+        document.addEventListener('mousemove', mouseMoveListener);
+        
+        // Store reference globally
+        currentDraggableElement = clonedElement;
+        
+        return clonedElement;
+    }
+
+    // Cleanup function to restore the previous state
+    function cleanupDraggable(): void {
+        if (currentDraggableElement) {
+            // Remove the draggable element from DOM
+            currentDraggableElement.remove();
+            currentDraggableElement = null;
+        }
+        
+        if (mouseMoveListener) {
+            // Remove the mousemove event listener
+            document.removeEventListener('mousemove', mouseMoveListener);
+            mouseMoveListener = null;
+        }
+        
+        // Restore original cursor
+        document.body.style.cursor = originalBodyCursor;
+        renderInventory()
+    }
+
+    playerInventory.addEventListener('pointerdown', (e)=>{
+        const targetSlot = (e.target as HTMLElement).closest('button')
+        
+        if (!(targetSlot instanceof HTMLButtonElement)) return
+        const index = +targetSlot.getAttribute('data-index')!
+        const [item] = player.inventory.peek(...player.inventory.indexToCoords(index))
+
+        if (!isInventoryOpen() && !Number.isNaN(index) && isMobile) {
+            player.selectedSlot = index
+            renderInventorySlotSelector()
+            return
+        }
+
+        let draggableItemIndexString = currentDraggableElement?.getAttribute('data-index')
+        const slotItem = targetSlot.querySelector('.slot-item')! as HTMLElement
+        const slotAmount = targetSlot.querySelector('.slot-amount')! as HTMLElement
+
+        if (!draggableItemIndexString && !item) return
+
+        if (draggableItemIndexString) {
+            const draggableItemIndex = +draggableItemIndexString
+
+            if (draggableItemIndex === index) {
+                cleanupDraggable()
+                return
+            }
+            const [draggableItem, draggableAmount] = player.inventory.peek(...player.inventory.indexToCoords(draggableItemIndex))
+            const remainingAmount = player.inventory.move(...player.inventory.indexToCoords(draggableItemIndex), ...player.inventory.indexToCoords(index))
+
+            if (item !== 0 && remainingAmount === 0 && draggableItem !== item) { 
+                const draggableOriginSlot = playerInventory.children.item(draggableItemIndex) as HTMLElement
+                const draggableOriginSlotItem = draggableOriginSlot.querySelector('.slot-item')! as HTMLElement
+                const draggableOriginSlotAmount = draggableOriginSlot.querySelector('.slot-amount')! as HTMLElement
+                cleanupDraggable()               
+                draggableOriginSlot.classList.remove('[[data-filled]]:cursor-grab')
+                const clone = makeDraggable(draggableOriginSlot)
+                clone.removeAttribute('data-selected');
+                (clone.querySelector('.slot-amount') as HTMLElement).classList.add('text-black!') ;
+                
+                // draggableOriginSlot.style.cursor = 'grabbing'
+                draggableOriginSlot.style.cursor = 'url("/cursor_grabbing.png"), grabbing'
+                draggableOriginSlotItem.style.display = 'none'
+                draggableOriginSlotAmount.style.display = 'none'
+                return
+            } else {
+                if (remainingAmount === draggableAmount) return
+                if (remainingAmount === 0) {
+                    cleanupDraggable()
+                    return
+                }
+                const draggableSlotAmount = currentDraggableElement?.querySelector('.slot-amount') as HTMLElement
+                if (draggableSlotAmount) {
+                    draggableSlotAmount.textContent = remainingAmount === 1 ? '' : (remainingAmount + '')
+                }
+                
+                
+                renderInventory()
+                const draggableOriginSlot = playerInventory.children.item(draggableItemIndex) as HTMLElement
+                const draggableOriginSlotItem = draggableOriginSlot.querySelector('.slot-item')! as HTMLElement
+                const draggableOriginSlotAmount = draggableOriginSlot.querySelector('.slot-amount')! as HTMLElement
+    
+                draggableOriginSlotItem.style.display = 'none'
+                draggableOriginSlotAmount.style.display = 'none'
+                return
+            }
+        }
+        
+        targetSlot.classList.remove('[[data-filled]]:cursor-grab')
+        const clone = makeDraggable(targetSlot)
+        clone.removeAttribute('data-selected');
+        const clonedSlotAmount = clone.querySelector('.slot-amount') as HTMLElement
+        clonedSlotAmount.classList.add('text-black!') 
+        
+        targetSlot.style.cursor = 'url("/cursor_grabbing.png"), grabbing'
+        // targetSlot.style.cursor = 'grabbing'
+        slotItem.style.display = 'none'
+        slotAmount.style.display = 'none'
+
+    })
+
+    function renderInventory() {
+        const slots = playerInventory.children
+        let index = 0
+        for (const {x,y,item,amount} of player.inventory) {
+            const slot = slots.item(index) as HTMLButtonElement
+            index++
+            if (!slot) continue
+            
+            const slotItem = slot.querySelector('.slot-item') as HTMLImageElement
+            const slotAmount = slot.querySelector('.slot-amount') as HTMLDivElement
+
+            slot.setAttribute('data-index', index-1+'')
+            slot.classList.add('[[data-filled]]:cursor-grab')
+            if (amount === 0) {
+                slot.removeAttribute('data-filled')
+                slotItem.style.display = 'none'
+                slotAmount.textContent = ''
+                slot.style.cursor = 'inherit'
+                continue
+            } 
+            slot.style.cursor = ''
+            slot.setAttribute('data-filled', '')
+            slotItem.style.display = 'block'
+            slotAmount.style.display = 'block'
+            slotItem.src = world.itemIcons.get(item)!
+            slotAmount.textContent = amount === 1 ? '' : (amount + '')
+        }
+        renderInventorySlotSelector()
+    }
+
+    function renderInventorySlotSelector() {
+        const slots = playerInventory.children
+        for (let i =0; i <= player.selectedInventorySlotLimit; i++) {
+            const slot = slots.item(i) as HTMLButtonElement
+            if (!slot) continue
+            if (i===player.selectedSlot) {
+                slot.setAttribute('data-selected', '')
+            } else {
+                slot.removeAttribute('data-selected')
+            }
+            
+        }
+    }
+
+    renderInventory()
+
+    document.addEventListener('wheel', (event) => {
+        if (playerInventory.getAttribute('data-status') === 'opened') return
+        // event.preventDefault()
+        
+        player.selectedSlot += Math.sign(event.deltaY)
+        
+        if (player.selectedSlot > player.selectedInventorySlotLimit) {
+            player.selectedSlot = 0
+        } else if (player.selectedSlot < 0) {
+            player.selectedSlot = player.selectedInventorySlotLimit
+        }
+
+        renderInventorySlotSelector()
+    })
+
+    player.onInventoryChange = renderInventory
+
+    function isInventoryOpen() {
+        return playerInventory.getAttribute('data-status') === 'opened'
+    }
+    function toggleInventory(show?: boolean) {
+        const isCurrentlyShown = isInventoryOpen()
+        const shouldShow = show ?? !isCurrentlyShown
+
+        if (shouldShow) {
+            // Opening inventory
+            player.move(0, 0)
+            player.notJump()
+            player.showingInventory = true
+            playerInventory.setAttribute('data-status', 'opened')
+            document.exitPointerLock()
+        } else {
+            // Closing inventory
+            player.showingInventory = false
+            playerInventory.setAttribute('data-status', 'closed')
+            updatePlayerMovement()
+            cleanupDraggable()
+            if(!isPointerLocked)container.requestPointerLock()
+        }
+    }
+
+    if (!isMobile) {
+        cursor.style.display = 'none'
+    }
+
+    player.onCursorChange = ({type}) => {
+        switch (type) {
+            case 'nothing':
+                cursor?.setAttribute('data-status', 'nothing')
+                break
+            case 'something':
+                cursor?.setAttribute('data-status', 'something')
+                break
+        }
+    }
+
+    let isPointerLocked = false
+
+    container.addEventListener('pointerdown', async (e) => {
+        if (isMobile) {
+
+        } else {
+            try {
+                await container.requestPointerLock()
+            } catch (error) {
+                if (error instanceof Error && error.name === 'SecurityError') {
+                    // User exited lock before request completed - this is normal
+                } else {
+                    console.error('Pointer lock error:', error)
+                }
+            }
+        }
+    })
+
+    document.addEventListener('pointerlockchange', () => {
+        if (isMobile) {
+            
+        } else {
+            if (document.pointerLockElement === container) {
+                isPointerLocked = true
+                toggleInventory(false)
+            } else {
+                isPointerLocked = false
+            }
+            cursor.style.display = isPointerLocked ? 'block' : 'none'
+        }
+    })
+
+    container.addEventListener('pointerdown', (e) => {
+        if (isMobile) {
+        } else {
+            if (!isPointerLocked) return
+            if (e.button == 0) player.break()
+            // if (e.button == 1) player.grab()
+            if (e.button == 2) player.place()
+        }
+    })
+
+    // container.addEventListener('click', (e)=>{
+    //     if (isMobile) {
+    //         const [item] = player.inventory.peek(...player.inventory.indexToCoords(player.selectedSlot))
+    //             console.log('why  not break', item)
+    //             if (item) player.place()
+    //             else player.break()
+    //     }
+    // })
+
+    container.addEventListener('pointerup', (e) => {
+        // if (!isMobile && !isPointerLocked) return
+        // if (e.button == 1) player.notGrab()
+    })
+
+    let pressed = new Set<string>()
+    const numbersKeySet = new Set<string>()
+
+    Array.from({length: 8}).map((_,i)=>numbersKeySet.add(i+1+''))
+
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase()
+        pressed.add(key)
+        updatePlayerMovement()
+        if (pressed.has('w') && key === 's') pressed.delete('w')
+        if (pressed.has('s') && key === 'w') pressed.delete('s')
+        if (pressed.has('a') && key === 'd') pressed.delete('a')
+        if (pressed.has('d') && key === 'a') pressed.delete('d')
+
+        if (key === 'e') {
+            toggleInventory()
+        }
+
+        if (key === 'q' && !isInventoryOpen()) {
+            player.drop(player.selectedSlot, 0, e.shiftKey?99:1)
+            renderInventory()
+        }
+        if (numbersKeySet.has(key)) {
+            player.selectedSlot = +key-1
+            renderInventorySlotSelector()
+        }
+    })
+    window.addEventListener('keyup', (e) => {
+        pressed.delete(e.key.toLowerCase())
+        updatePlayerMovement()
+    })
+    window.addEventListener('mousemove', (e) => {
+        if (isPointerLocked) player.look(e.movementX, e.movementY)
+    })
+
+    function updatePlayerMovement() {
+        if (!player || !isPointerLocked) return
+
+        let x = 0,
+            y = 0
+        if (pressed.has('w')) y = -1
+        if (pressed.has('a')) x = -1
+        if (pressed.has('s')) y = 1
+        if (pressed.has('d')) x = 1
+
+        player.move(x, y)
+
+        if (pressed.has(' ')) player.jump()
+        else player.notJump()
+    }
+
+    function formatNumber(n: number) {
+        const [intPart, decimalPart] = n.toFixed(2).split('.')
+        return intPart.padStart(4, '0') + '.' + decimalPart
+    }
+
+    player.onUpdate((player) => {
+        if (!positionWidget) return
+        // positionWidget.innerHTML = `x: ${formatNumber(player.position.x)}, y: ${formatNumber(player.position.y)}, z: ${formatNumber(player.position.z)}`
+        const frameTime = (Math.round(player.world.getFrameTime()*100)/100).toFixed(2).padStart(6,'0')
+        const physicsFrameTime = (Math.round(player.world.physics.getCurrentStepTime()*100)/100).toFixed(2).padStart(6,'0')
+        positionWidget.innerHTML = `${frameTime} main\n${physicsFrameTime} phys`
+        playerHotbar.style.filter = `brightness(${Math.max(0.2,player.lightLevelUniform.value)})`
+    })
+
+    const debugGui = new GUI({
+        title: 'Balsa Picada',
+        container: document.querySelector('#debug-gui-container') as HTMLElement,
+        injectStyles: true,
+    })
+
+    if (localStorage.debug) {
+        debugGui.open()
+    } else {
+        debugGui.close()
+    }
+    debugGui.domElement.style.fontFamily = 'DepartureMono'
+
+    world.renderDistance = +(+localStorage.render_distance || 8)
+    world.reloadTerrain()
+
+    debugGui.add({render_distance: +(+localStorage.render_distance || 8)}, 'render_distance', [2, 4, 8, 16, 24, 32, 48, 64]).onChange((value: any) => {
+        world.renderDistance = value
+        localStorage.render_distance = value
+        world.reloadTerrain()
+    })
+
+    localStorage.antialiasing ??= 'none'
+    world.aaPass.enabled = localStorage.antialiasing === 'smaa'
+    debugGui.add(localStorage, 'antialiasing', ['smaa', 'none'])
+        .onChange((aa: string) => {
+            world.aaPass.enabled = aa === 'smaa'
+        })
+        .name('antialiasing')
+
+      world.renderer.setPixelRatio(+(localStorage.pixel_ratio || 1))
+    debugGui.add({pixel_ratio: +(localStorage.pixel_ratio || 1)}, 'pixel_ratio', [1, 0.75, 0.5]).onChange((ratio: number) => {
+        world.renderer.setPixelRatio(ratio)
+        world.composer.setPixelRatio(ratio)
+        localStorage.pixel_ratio = ratio
+    })
+
+
+    world.shouldRenderTransparency = localStorage.render_transparency ? JSON.parse(localStorage.render_transparency) : true
+    debugGui.add(world, 'shouldRenderTransparency')
+        .onChange(() => {
+            localStorage.render_transparency = world.shouldRenderTransparency
+            location.reload()
+        })
+        .name('transparency')
+
+    world.timeOffset = +(localStorage.time_offset || 60 * 60 * 24 * 0.5)
+    debugGui.add({time_offset: +(localStorage.time_offset || 60 * 60 * 24 * 0.5)}, 'time_offset', 0, 60 * 60 * 24).onChange((time: number) => {
+        world.timeOffset = time
+        localStorage.time_offset = time
+    })
+
+    world.timeSpeed = +(localStorage.time_speed || 0)
+    debugGui.add({time_speed: +(localStorage.time_speed || 1)}, 'time_speed', [0, 1, 10, 100, 1000]).onChange((time: number) => {
+        world.timeSpeed = time
+        localStorage.time_speed = time
+    })
+
+    debugGui.add(player.pointLight, 'intensity', 0, 2).name('point_light_intensity')
+    debugGui.add(player.pointLight, 'distance', 0, 32).name('point_light_distance')
+
+    let isFullscreen = false
+    debugGui.add(
+        {
+            fullscreen: () => {
+                if (isFullscreen) {
+                    document.exitFullscreen()
+                } else {
+                    document.body.requestFullscreen({
+                        navigationUI: 'hide',
+                    })
+                }
+            },
+        },
+        'fullscreen'
+    )
+
+    document.addEventListener('fullscreenchange', (e) => {
+        isFullscreen = !!document.fullscreenElement
+    })
+
+    import nipple from 'nipplejs'
+
+const zone = document.querySelector('#nipple') as HTMLElement
+
+const stick = nipple.create({
+    zone: zone,
+    mode: 'static',
+    color: 'white',
+    position: {bottom: '20%', left:'25%'},
+    size: 125,
+})
+
+let lookTouchId: null | number = null
+const lookTouch = {x: 0, y: 0}
+
+// Handle nipple joystick movement
+stick.on('move', (evt, data) => {
+    // data.vector has {x, y} normalized values
+    player.move(data.vector.x, -data.vector.y)
+})
+
+stick.on('end', (evt) => {
+    // Stop movement when joystick is released
+    player.move(0, 0)
+})
+
+// Handle container touches for camera look only
+container.addEventListener('touchstart', (e) => {
+    for (const touch of Array.from(e.changedTouches)) {
+        if (lookTouchId === null) {
+            lookTouchId = touch.identifier
+            lookTouch.x = touch.clientX
+            lookTouch.y = touch.clientY
+            lookTouchStart.x = touch.clientX
+            lookTouchStart.y = touch.clientY
+        }
+    }
+})
+
+const lookTouchStart = {x: 0, y: 0}
+const tapThreshold = 10 // pixels
+
+container.addEventListener('touchmove', (e) => {
+    e.preventDefault()
+
+    for (const touch of Array.from(e.touches)) {
+        if (touch.identifier === lookTouchId) {
+            // Handle look/camera movement
+            const dx = touch.clientX - lookTouch.x
+            const dy = touch.clientY - lookTouch.y
+            player.look(dx * 2, dy * 2)
+            lookTouch.x = touch.clientX
+            lookTouch.y = touch.clientY
+        }
+    }
+})
+
+container.addEventListener('touchend', (e) => {
+    for (const touch of Array.from(e.changedTouches)) {
+        if (touch.identifier === lookTouchId) {
+            // Check if it was a tap (small movement)
+            const dx = touch.clientX - lookTouchStart.x
+            const dy = touch.clientY - lookTouchStart.y
+            const distance = Math.sqrt(dx * dx + dy * dy)
+
+            if (distance < tapThreshold) {
+                // here
+                 if (isMobile) {
+            const [item] = player.inventory.peek(...player.inventory.indexToCoords(player.selectedSlot))
+                console.log('why  not break', item)
+                if (item) player.place()
+                else player.break()
+        }
+            }
+
+            lookTouchId = null
+        }
+    }
+})
+container.addEventListener('touchcancel', (e)=>[
+    lookTouchId = null
+])
+
+const mobileJumpButton = document.querySelector('#mobile-jump') as HTMLButtonElement
+mobileJumpButton.addEventListener('pointerdown', ()=>{
+    player.jump()
+})
+mobileJumpButton.addEventListener('pointerup', ()=>{
+    player.notJump()
+})
+</script>

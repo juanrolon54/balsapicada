@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+@layer base {
+    @font-face {
+        font-family: 'DepartureMono';
+        src: local('DepartureMono'), url('/fonts/DepartureMono.woff') format('woff');
+        font-weight: 500;
+        font-style: normal;
+        font-display: swap;
+        font-feature-settings: "locl";
+
+    }
+
+    :root {
+        -webkit-font-smoothing: none;
+        -moz-osx-font-smoothing: auto;
+        image-rendering: pixelated;
+        font-smooth: never;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+
+        cursor: url("/cursor_default.png"), auto;
+        user-select: none;
+        @apply text-[22px];
+    }
+
+    body {
+        @apply font-[DepartureMono];
+    }
+}
+
+@utility cursor-grab {
+        cursor: url("/cursor_grab.png"), grab;
+    
+
+}
+@utility cursor-grabbing {
+    cursor: url("/cursor_grabbing.png"), grabbing;
+}
+    
+    
+
+@layer utilities {
+    .loading-dots::after {
+        content: '...';
+        animation: dots-ellipsis 1s steps(4) infinite;
+        overflow: hidden;
+        display: inline-block;
+        vertical-align: bottom;
+        width: 0ch;
+    }
+
+    .pixel-chip {
+        clip-path: polygon(
+            /* top edge */ 0 2px,
+            2px 2px,
+            2px 0,
+            calc(100% - 2px) 0,
+            calc(100% - 2px) 2px,
+            100% 2px,
+            /* right edge */ 100% calc(100% - 2px),
+            calc(100% - 2px) calc(100% - 2px),
+            calc(100% - 2px) 100%,
+            /* bottom edge */ 2px 100%,
+            2px calc(100% - 2px),
+            0 calc(100% - 2px)
+        );
+    }
+    [data-status='something'].cursor-pixel-chip {
+        clip-path: polygon(
+            0 2px,
+            2px 2px,
+            2px 0,
+            calc(100% - 2px) 0,
+            calc(100% - 2px) 2px,
+            100% 2px,
+            100% calc(100% - 2px),
+            calc(100% - 2px) calc(100% - 2px),
+            calc(100% - 2px) 100%,
+            2px 100%,
+            2px calc(100% - 2px),
+            0 calc(100% - 2px)
+        );
+    }
+
+    @keyframes dots-ellipsis {
+        to {
+            width: 4ch;
+        }
+    }
+}
