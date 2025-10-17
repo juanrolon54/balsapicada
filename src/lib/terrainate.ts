@@ -14,11 +14,11 @@ export function terrainate(ox: number, oy: number, oz: number, blocks: Uint32Arr
     // const terrainNoise = makeNoise2D(seed * 3)
     // const caveNoise = makeNoise3D(seed * 4)
     // const antiCaveNoise = makeNoise3D(seed * 5)
-    const landMassNoise = (x: number, y: number) => new SimplexNoise(seed).noise2D(x, y)
-    const antiLandMassNoise = (x: number, y: number) => new SimplexNoise(seed * 2).noise2D(x, y)
-    const terrainNoise = (x: number, y: number) => new SimplexNoise(seed * 3).noise2D(x, y)
-    const caveNoise = (x: number, y: number, z: number) => new SimplexNoise(seed * 4).noise3D(x, y, z)
-    const antiCaveNoise = (x: number, y: number, z: number) => new SimplexNoise(seed * 5).noise3D(x, y, z)
+    const landMassNoise = new SimplexNoise(seed).noise2D
+    const antiLandMassNoise = new SimplexNoise(seed * 2).noise2D
+    const terrainNoise = new SimplexNoise(seed * 3).noise2D
+    const caveNoise = new SimplexNoise(seed * 4).noise3D
+    const antiCaveNoise = new SimplexNoise(seed * 5).noise3D
 
     let surfaceDecorations = []
 
